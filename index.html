@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AM Generator Premium</title>
+<style>
+  :root{
+    --bg:#fafafa; --card:#fff; --text:#111; --muted:#777; --border:#e5e5e5;
+    --accent:#111; --accent-text:#fff; --ok:#16a34a; --err:#dc2626;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0b0b0b; --card:#141414; --text:#f2f2f2; --muted:#8a8a8a; --border:#262626;
+      --accent:#f2f2f2; --accent-text:#111; --ok:#4ade80; --err:#f87171;
+    }
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    min-height:100vh;display:flex;align-items:center;justify-content:center;
+    padding:20px;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  .card{width:100%;max-width:400px;background:var(--card);border:1px solid var(--border);border-radius:16px;padding:28px 24px}
+  h1{font-size:20px;font-weight:600;letter-spacing:-.02em}
+  p.sub{font-size:13px;color:var(--muted);margin:6px 0 24px}
+  label{display:block;font-size:12px;color:var(--muted);margin:14px 0 6px}
+  input{
+    width:100%;padding:12px 14px;font-size:14px;color:var(--text);
+    background:transparent;border:1px solid var(--border);border-radius:10px;
+    outline:none;transition:border-color .15s;
+  }
+  input:focus{border-color:var(--text)}
+  button{
+    width:100%;margin-top:22px;padding:13px;font-size:14px;font-weight:600;
+    color:var(--accent-text);background:var(--accent);border:0;border-radius:10px;
+    cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;
+  }
+  button:disabled{opacity:.5;cursor:not-allowed}
+  .spin{width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:s .7s linear infinite;display:none}
+  button.loading .spin{display:inline-block}
+  @keyframes s{to{transform:rotate(360deg)}}
+  #result{margin-top:20px;padding:14px;border:1px solid var(--border);border-radius:10px;font-size:13px;display:none;word-break:break-word}
+  #result .row{display:flex;justify-content:space-between;gap:12px;padding:5px 0}
+  #result .row span:first-child{color:var(--muted)}
+  .badge{font-weight:600}
+  .ok{color:var(--ok)} .err{color:var(--err)}
+  .socials{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:22px;padding-top:20px;border-top:1px solid var(--border)}
+  .socials a{
+    flex:1 1 auto;text-align:center;padding:9px 14px;font-size:12px;font-weight:500;
+    color:var(--text);text-decoration:none;border:1px solid var(--border);border-radius:999px;
+    transition:background .15s,color .15s,border-color .15s;
+  }
+  .socials a:hover{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
+  footer{text-align:center;font-size:11px;color:var(--muted);margin-top:18px}
+</style>
+</head>
+<body>
+  <main class="card">
+    <h1>AM Generator Premium</h1>
+    <p class="sub">Masukkan email dan link verifikasi Alight Motion.</p>
+
+    <label for="email">Email</label>
+    <input id="email" type="email" placeholder="nama@gmail.com" autocomplete="email">
+
+    <label for="link">Link Verifikasi</label>
+    <input id="link" type="url" placeholder="https://alight-creative.firebaseapp.com/..." autocomplete="off">
+
+    <button id="btn" type="button">
+      <span class="spin"></span><span id="btnText">Generate</span>
+    </button>
+
+    <div id="result"></div>
+
+    <nav class="socials" id="socials" aria-label="Media sosial"></nav>
+    <footer>Powered by NexaDev API</footer>
+  </main>
+
+<script>
+  const API_BASE = "https://api.nexadev.my.id/am/verif/";
+  const API_KEY  = "RS-^XVUBdo0";
+
+  // Ganti nama dan url sesuai media sosial kamu
+  const SOCIALS = [
+    { name: "TikTok",    url: "https://tiktok.com/@xxxxxxzill" },
+    { name: "Telegram",  url: "https://t.me/privacytems" }
+  ];
+
+  const $ = id => document.getElementById(id);
+  const btn = $("btn"), btnText = $("btnText"), box = $("result");
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  function show(html){ box.innerHTML = html; box.style.display = "block"; }
+
+  function render(d){
+    const ok = d.status === true;
+    const rows = [
+      ["Status", `<span class="badge ${ok?"ok":"err"}">${ok?"Berhasil":"Gagal"}</span>`],
+      ["Pesan", esc(typeof d.result === "object" ? JSON.stringify(d.result) : d.result ?? "-")],
+      ["Waktu respon", esc(d.response_time ?? "-")],
+      ["Sisa limit", esc(d.limit_remaining ?? "-")],
+      ["Limit terpakai", esc(d.limit_deducted ?? "-")],
+      ["Creator", esc(d.creator ?? "-")]
+    ];
+    show(rows.map(r => `<div class="row"><span>${r[0]}</span><span>${r[1]}</span></div>`).join(""));
+  }
+
+  async function generate(){
+    const email = $("email").value.trim();
+    const link  = $("link").value.trim();
+    if(!email || !link){ show(`<span class="err">Email dan link wajib diisi.</span>`); return; }
+    if(!/^\S+@\S+\.\S+$/.test(email)){ show(`<span class="err">Format email tidak valid.</span>`); return; }
+
+    btn.disabled = true; btn.classList.add("loading"); btnText.textContent = "Memproses...";
+    box.style.display = "none";
+    const url = `${API_BASE}?key=${encodeURIComponent(API_KEY)}&email=${encodeURIComponent(email)}&link=${encodeURIComponent(link)}`;
+
+    try{
+      const res = await fetch(url);
+      render(await res.json());
+    }catch(e){
+      show(`<span class="err">Gagal terhubung ke API. Kemungkinan CORS atau jaringan bermasalah.</span>`);
+    }finally{
+      btn.disabled = false; btn.classList.remove("loading"); btnText.textContent = "Generate";
+    }
+  }
+
+  $("socials").innerHTML = SOCIALS.map(x =>
+    `<a href="${x.url}" target="_blank" rel="noopener noreferrer">${x.name}</a>`
+  ).join("");
+
+  btn.addEventListener("click", generate);
+  document.addEventListener("keydown", e => { if(e.key === "Enter") generate(); });
+</script>
+</body>
+</html>
